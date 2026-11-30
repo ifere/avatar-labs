@@ -10,3 +10,13 @@ func (r Refusal) Error() string { return r.Message }
 type Dropped struct{ Reason string }
 
 func (d Dropped) Error() string { return d.Reason }
+
+// NotFound is something asked for by ID that does not exist.
+type NotFound struct{ What string }
+
+func (n NotFound) Error() string { return "no such " + n.What }
+
+// Conflict is an action the thing it is asked of cannot do right now.
+type Conflict struct{ Message string }
+
+func (c Conflict) Error() string { return c.Message }

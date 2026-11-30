@@ -13,7 +13,6 @@ import (
 	apperrors "github.com/ifere/avatar-labs/config/errors"
 	"github.com/ifere/avatar-labs/config/responses"
 	models "github.com/ifere/avatar-labs/models/calls"
-	"github.com/ifere/avatar-labs/pkg/calls/session"
 )
 
 // Call takes a page's socket and runs the call on it. The page's first message says which
@@ -31,6 +30,7 @@ func (c CallDelivery) Call(w http.ResponseWriter, r *http.Request) {
 		page.Close()
 		return
 	}
+	start.Origin = r.Header.Get("Origin")
 	err = c.callUseCase.Run(r.Context(), &replayed{Conn: page, first: first}, start)
 	var refusal apperrors.Refusal
 	switch {
@@ -58,24 +58,26 @@ func (r *replayed) ReadMessage() (int, []byte, error) {
 	return r.Conn.ReadMessage()
 }
 
-func (c CallDelivery) find(w http.ResponseWriter, r *http.Request) *session.Session {
-	s := c.callUseCase.Get(mux.Vars(r)["id"])
-	if s == nil {
-		responses.Error(w, http.StatusNotFound, "no such call")
+// failed answers an error from the use case with the status it stands for.
+func failed(w http.ResponseWriter, err error) {
+	var notFound apperrors.NotFound
+	var conflict apperrors.Conflict
+	switch {
+	case errors.As(err, &notFound):
+		responses.Error(w, http.StatusNotFound, err.Error())
+	case errors.As(err, &conflict):
+		responses.Error(w, http.StatusConflict, err.Error())
+	default:
+		responses.Error(w, http.StatusBadRequest, err.Error())
 	}
-	return s
 }
 
 // AcceptVideo answers a page's WebRTC offer to receive the avatar's video.
 func (c CallDelivery) AcceptVideo(w http.ResponseWriter, r *http.Request) {
-	s := c.find(w, r)
-	if s == nil {
-		return
-	}
 	offer, _ := io.ReadAll(io.LimitReader(r.Body, 1<<16))
-	sdp, err := s.AcceptVideo(string(offer))
+	sdp, err := c.callUseCase.AcceptVideo(mux.Vars(r)["id"], string(offer))
 	if err != nil {
-		responses.Error(w, http.StatusBadRequest, err.Error())
+		failed(w, err)
 		return
 	}
 	w.Header().Set("content-type", "application/sdp")
@@ -84,16 +86,12 @@ func (c CallDelivery) AcceptVideo(w http.ResponseWriter, r *http.Request) {
 
 // SetAvatar changes a call's avatar, as the person at the page asked.
 func (c CallDelivery) SetAvatar(w http.ResponseWriter, r *http.Request) {
-	s := c.find(w, r)
-	if s == nil {
-		return
-	}
 	var asked struct {
 		Face string `json:"face"`
 	}
 	json.NewDecoder(r.Body).Decode(&asked)
-	if err := s.SetAvatar(asked.Face); err != nil {
-		responses.Error(w, http.StatusBadRequest, err.Error())
+	if err := c.callUseCase.SetAvatar(mux.Vars(r)["id"], asked.Face); err != nil {
+		failed(w, err)
 		return
 	}
 	responses.JSON(w, http.StatusOK, map[string]any{"face": asked.Face})
@@ -101,10 +99,6 @@ func (c CallDelivery) SetAvatar(w http.ResponseWriter, r *http.Request) {
 
 // SimulateOutage stops a call's avatar video for a few seconds, to show the fallback to voice.
 func (c CallDelivery) SimulateOutage(w http.ResponseWriter, r *http.Request) {
-	s := c.find(w, r)
-	if s == nil {
-		return
-	}
 	var asked struct {
 		Seconds float64 `json:"seconds"`
 	}
@@ -112,8 +106,8 @@ func (c CallDelivery) SimulateOutage(w http.ResponseWriter, r *http.Request) {
 	if asked.Seconds <= 0 || asked.Seconds > 60 {
 		asked.Seconds = 5
 	}
-	if !s.SimulateOutage(time.Duration(asked.Seconds * float64(time.Second))) {
-		responses.Error(w, http.StatusConflict, "no face is on that can be unplugged")
+	if err := c.callUseCase.SimulateOutage(mux.Vars(r)["id"], time.Duration(asked.Seconds*float64(time.Second))); err != nil {
+		failed(w, err)
 		return
 	}
 	responses.JSON(w, http.StatusOK, map[string]any{"unplugged_for": asked.Seconds})

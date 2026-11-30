@@ -13,6 +13,7 @@ type Config struct {
 	AvatarsDir string // LABS_FACES: the folder of loop avatars
 	WebDir     string // LABS_WEB: the folder of the demo page
 	Bench      bool   // LABS_BENCH=1: also offer each avatar from a slower, flakier stand-in provider
+	Projects   string // LABS_PROJECTS: a JSON file of projects; the "default" project is always there
 
 	ThiboURL    string   // LABS_ENGINE: where Thibo, the lab's own engine, is
 	ThiboKey    string   // LABS_ENGINE_KEY: this gateway's key for it, if it asks for one
@@ -31,6 +32,7 @@ func Load() Config {
 		AvatarsDir: env("LABS_FACES", "assets/faces"),
 		WebDir:     env("LABS_WEB", "web"),
 		Bench:      os.Getenv("LABS_BENCH") == "1",
+		Projects:   os.Getenv("LABS_PROJECTS"),
 
 		ThiboURL:    env("LABS_ENGINE", "http://127.0.0.1:8787"),
 		ThiboKey:    os.Getenv("LABS_ENGINE_KEY"),

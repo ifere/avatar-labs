@@ -2,6 +2,7 @@ package avatars
 
 import (
 	"context"
+	"log/slog"
 	"time"
 
 	models "github.com/ifere/avatar-labs/models/providers"
@@ -21,4 +22,6 @@ type AvatarUseCaseI interface {
 	Due(every time.Duration) []string
 	// Rehearse opens a provider's avatar with nobody watching, to time it.
 	Rehearse(ctx context.Context, provider string, budget time.Duration) error
+	// KeepRehearsed rehearses whichever providers are due, until the context ends.
+	KeepRehearsed(ctx context.Context, every time.Duration, log *slog.Logger)
 }

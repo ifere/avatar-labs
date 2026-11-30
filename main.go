@@ -13,11 +13,10 @@ import (
 	"github.com/gorilla/mux"
 
 	"github.com/ifere/avatar-labs/config"
-	"github.com/ifere/avatar-labs/config/responses"
 	avatardelivery "github.com/ifere/avatar-labs/pkg/avatars/delivery/http"
-	avatarusecase "github.com/ifere/avatar-labs/pkg/avatars/usecases"
-	callusecase "github.com/ifere/avatar-labs/pkg/calls/usecases"
 	enginedelivery "github.com/ifere/avatar-labs/pkg/engines/delivery/http"
+	healthdelivery "github.com/ifere/avatar-labs/pkg/health/delivery/http"
+	projectdelivery "github.com/ifere/avatar-labs/pkg/projects/delivery/http"
 )
 
 func main() {
@@ -29,45 +28,26 @@ func main() {
 		log.Error("could not load the avatars", "error", err)
 		os.Exit(1)
 	}
+	projects, err := InitializeProjects(cfg)
+	if err != nil {
+		log.Error("could not load the projects", "error", err)
+		os.Exit(1)
+	}
 	engines := InitializeEngines(cfg)
-	calls, callDelivery := InitializeCalls(cfg, engines, avatars, log)
-	go rehearse(context.Background(), avatars, log)
+	calls, callDelivery := InitializeCalls(engines, avatars, projects, log)
+	go avatars.KeepRehearsed(context.Background(), 2*time.Minute, log)
 
 	router := mux.NewRouter()
-	router.HandleFunc("/health", health(calls, avatars)).Methods(http.MethodGet)
+	healthdelivery.NewHealthDelivery(calls, avatars).Start(router)
 	avatardelivery.NewAvatarDelivery(avatars, cfg.Agent).Start(router)
 	enginedelivery.NewEngineDelivery(engines).Start(router)
+	projectdelivery.NewProjectDelivery(projects).Start(router)
 	callDelivery.Start(router)
-	router.PathPrefix("/").Handler(http.FileServer(http.Dir(cfg.WebDir))).Methods(http.MethodGet)
+	router.PathPrefix("/").Handler(http.FileServer(http.Dir(cfg.WebDir))).Methods(http.MethodGet, http.MethodHead)
 
 	log.Info("avatar labs is listening", "addr", cfg.Addr, "engines", engines.Names(), "faces", avatars.Names())
 	if err := http.ListenAndServe(cfg.Addr, router); err != nil {
 		log.Error("stopped", "error", err)
 		os.Exit(1)
-	}
-}
-
-func health(calls *callusecase.CallUseCase, avatars *avatarusecase.AvatarUseCase) http.HandlerFunc {
-	return func(w http.ResponseWriter, _ *http.Request) {
-		responses.JSON(w, http.StatusOK, map[string]any{"ok": true, "live_calls": calls.LiveCount(), "faces": avatars.Names()})
-	}
-}
-
-// rehearse keeps the pool's records fresh between calls: a provider never tried, one let back
-// in after a rest, or one not seen for two minutes is asked for an avatar with nobody watching.
-func rehearse(ctx context.Context, avatars *avatarusecase.AvatarUseCase, log *slog.Logger) {
-	tick := time.NewTicker(5 * time.Second)
-	defer tick.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-tick.C:
-		}
-		for _, provider := range avatars.Due(2 * time.Minute) {
-			if err := avatars.Rehearse(ctx, provider, 5*time.Second); err != nil {
-				log.Info("rehearsal failed", "provider", provider, "error", err)
-			}
-		}
 	}
 }

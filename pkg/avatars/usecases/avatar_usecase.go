@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sort"
 	"strings"
 	"sync"
@@ -335,3 +336,23 @@ func percentile(times []time.Duration, p int) time.Duration {
 }
 
 var _ avatars.AvatarUseCaseI = (*AvatarUseCase)(nil)
+
+// KeepRehearsed keeps the pool's records fresh between calls: every five seconds, a provider never
+// tried, one let back in after a rest, or one not seen for `every` is asked for an avatar with
+// nobody watching.
+func (u *AvatarUseCase) KeepRehearsed(ctx context.Context, every time.Duration, log *slog.Logger) {
+	tick := time.NewTicker(5 * time.Second)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+		for _, provider := range u.Due(every) {
+			if err := u.Rehearse(ctx, provider, 5*time.Second); err != nil {
+				log.Info("rehearsal failed", "provider", provider, "error", err)
+			}
+		}
+	}
+}
