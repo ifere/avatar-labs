@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avatar Labs</title>
+<style>
+  :root { --ink: #eef1f6; --dim: #93a0b4; --line: #26324a; --back: #0b1220; --card: #121b2e; --go: #5ee0c0; --warn: #ffb454; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--back); color: var(--ink); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; display: flex; justify-content: center; padding: 32px 16px; }
+  main { width: min(560px, 100%); display: flex; flex-direction: column; gap: 18px; }
+  h1 { font-size: 20px; margin: 0; font-weight: 600; }
+  p.lede { margin: 2px 0 0; color: var(--dim); }
+  #stage { position: relative; aspect-ratio: 1; border-radius: 20px; overflow: hidden; background: var(--card); border: 1px solid var(--line); }
+  #stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s; }
+  #stage.seen video { opacity: 1; }
+  #orb { position: absolute; inset: 0; display: grid; place-items: center; transition: opacity .25s; }
+  #stage.seen #orb { opacity: 0; }
+  #orb i { width: 34%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #8fd3ff, #4a6cf7 60%, #2a2f8f); transform: scale(var(--level, 1)); transition: transform .08s; box-shadow: 0 0 60px #4a6cf766; }
+  #state { position: absolute; left: 14px; bottom: 12px; padding: 5px 11px; border-radius: 999px; background: #0009; font-size: 13px; backdrop-filter: blur(6px); }
+  #state.fallback { color: var(--warn); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: #3b4c70; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--go); color: #06251d; border-color: var(--go); font-weight: 600; }
+  button.on { border-color: var(--go); color: var(--go); }
+  select { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  select:disabled { opacity: .45; }
+  .label { color: var(--dim); font-size: 13px; width: 100%; }
+  #said { min-height: 96px; max-height: 220px; overflow: auto; padding: 12px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+  #said div { color: var(--dim); } #said div.agent { color: var(--ink); } #said div.note { color: var(--warn); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Avatar Labs</h1>
+    <p class="lede">A voice agent that can put a face on, change it, and lose it without the call noticing.</p>
+  </header>
+  <div id="stage">
+    <div id="orb"><i></i></div>
+    <video autoplay playsinline muted></video>
+    <span id="state">Not in a call</span>
+  </div>
+  <div class="row">
+    <button id="talk" class="primary">Start talking</button>
+    <button id="unplug" disabled title="Stops the face's video for five seconds, as a provider's outage would">Pull the plug for 5 s</button>
+  </div>
+  <div class="row" id="engines">
+    <span class="label">Voice engine and language model (chosen when the call starts)</span>
+    <select id="engine" aria-label="Voice engine"></select>
+    <select id="model" aria-label="Language model"></select>
+  </div>
+  <div class="row" id="faces"><span class="label">Face (or ask for one: “show me your face”, “switch to Sol”, “voice only”)</span></div>
+  <div id="said"></div>
+</main>
+<script type="module" src="labs.js"></script>
+</body>
+</html>
