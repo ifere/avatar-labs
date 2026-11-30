@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -87,5 +88,18 @@ func TestActingOnACallThatIsNotLiveIsNotFound(t *testing.T) {
 	}
 	if err := u.SimulateOutage("nope", time.Second); !errors.As(err, &notFound) {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestThePagesFirstMessageReachesTheEngineWithTheProjectsAgentAndWithoutItsKey(t *testing.T) {
+	page := mocks.NewLine()
+	page.Say(`{"type":"start","agent":"verity","key":"secret","start":{"project":"emma","key":"secret"}}`)
+	_, data, err := pin(page, "emma").ReadMessage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(data)
+	if !strings.Contains(got, `"agent":"emma"`) || strings.Contains(got, "secret") {
+		t.Fatalf("the engine would see %s", got)
 	}
 }

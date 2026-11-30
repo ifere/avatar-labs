@@ -74,7 +74,7 @@ func (u *CallUseCase) Run(ctx context.Context, page session.Conn, start models.C
 		return apperrors.Refusal{Message: "The " + engine.Name() + " voice engine could not be reached."}
 	}
 	u.log.Info("call placed", "project", project.ID, "engine", engine.Name(), "model", start.Model, "agent", start.Agent)
-	s, err := session.New(page, connection, u.avatars, u.log, func(s *session.Session) {
+	s, err := session.New(pin(page, start.Agent), connection, u.avatars, u.log, func(s *session.Session) {
 		u.mu.Lock()
 		u.live[s.ID] = s
 		u.mu.Unlock()
