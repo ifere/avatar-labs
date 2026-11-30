@@ -1,5 +1,7 @@
 # Avatar Labs
 
+> The system design write-up: [docs/case-study.md](docs/case-study.md).
+
 A gateway that gives a voice agent a face it can put on, change, and lose without the call
 noticing.
 
@@ -54,6 +56,7 @@ under `repositories/`, `usecases/` and `delivery/http/`. `injection.go` wires th
 | `models/` | Plain structs: `ProviderStats` (a provider's record), `CallStart` (a call's first message). |
 | `pkg/avatars/` | `AvatarStream` and `AvatarRepoI` (what an avatar provider is). `repositories/`: `LoopRepo`, the lab's stand-in avatars, and `SlowRepo`, a slower, flakier wrapper (`LABS_BENCH=1`). `usecases/`: `AvatarUseCase`, the provider pool (ranks providers by time to first frame, rests one that keeps failing, rehearses them) and `PooledStream` (fails over to the next provider when one is slow or fails). `delivery/http/`: `GET /v1/avatars`, `GET /v1/providers`. A new provider is one file in `repositories/`. |
 | `pkg/engines/` | `EngineRepoI` and `EngineConnection` (what a voice engine is) and the protocol constants. `repositories/`: `ThiboRepo`, `ElevenLabsRepo` (translates ElevenLabs' events both ways). `usecases/`: `EngineUseCase`, the registry of engines. `delivery/http/`: `GET /v1/engines`. A new engine is one file in `repositories/`. |
+| `pkg/projects/` | The apps that run calls through the gateway (Emma, a demo): agent, engine, model, avatar, branding, hashed keys, allowed pages, quotas. A JSON file (`LABS_PROJECTS`, see `projects.example.json`) plus a default project. |
 | `pkg/calls/` | `routing/`: the rules as a small state machine with no sockets or timers (where a reply's voice goes, when an avatar is seen, what is handed back when it stalls). Read this first. `session/`: one conversation (proxy between page and engine, the `set_face` tool, the WebRTC video, the watch on it, the hand-back). `usecases/`: `CallUseCase` (places a call, keeps the live ones). `delivery/http/`: `/v1/call` and the controls on a live call. |
 | `web` | A demo page: the engine's browser client for the voice, a video element for the face. |
 | `tools` | Drawing and encoding the stand-in faces; the end-to-end check. |

@@ -1,0 +1,11 @@
+[
+  {
+    "id": "emma",
+    "name": "Emma (local development)",
+    "origins": ["http://localhost:5180", "http://127.0.0.1:5180"],
+    "engine": "thibo",
+    "agent": "emma",
+    "branding": { "display_name": "Emma", "accent": "#2f6f62" },
+    "quotas": { "max_concurrent": 2, "daily_minutes": 120 }
+  }
+]
